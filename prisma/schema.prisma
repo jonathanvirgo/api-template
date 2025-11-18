@@ -1,0 +1,242 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Role {
+  id           Int       @id @default(autoincrement()) @db.UnsignedInt
+  name         String    @unique(map: "roles_name_unique")
+  display_name String
+  deleted_at   DateTime? @db.Timestamp(0)
+  created_at   DateTime? @db.Timestamp(0)
+  updated_at   DateTime? @db.Timestamp(0)
+  users        User[]
+
+  @@map("roles")
+}
+
+model User {
+  id                  BigInt                  @id @default(autoincrement()) @db.UnsignedBigInt
+  role_id             Int                     @db.UnsignedInt
+  name                String
+  fullname            String?                 @db.VarChar(200)
+  avatar              String?                 @db.VarChar(1000)
+  email               String                  @unique(map: "email_UNIQUE")
+  address             String?                 @db.VarChar(500)
+  password            String?                 @db.VarChar(255)
+  phone               String?                 @default("") @db.VarChar(30)
+  birthday            DateTime?               @db.Date
+  gender              Int?                    @db.TinyInt
+  active              Int?                    @default(1) @db.TinyInt
+  created_at          DateTime?               @db.Timestamp(0)
+  updated_at          DateTime?               @default(now()) @updatedAt @db.Timestamp(0)
+  api_logs            ApiLog[]
+  prediction_progress UserPredictionProgress?
+  predictions         UserPrediction[]
+  prizes              UserPrize[]
+  tokens              UserToken[]
+  role                Role                    @relation(fields: [role_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_users_roles")
+
+  @@index([role_id], map: "fk_users_roles")
+  @@map("users")
+}
+
+model UserToken {
+  id            BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  user_id       BigInt    @db.UnsignedBigInt
+  access_token  String    @db.Text
+  refresh_token String    @db.Text
+  device_id     String?   @db.VarChar(255)
+  device_name   String?   @db.VarChar(255)
+  expires_at    DateTime? @db.Timestamp(0)
+  ip_address    String?   @db.VarChar(45)
+  last_login_at DateTime? @db.Timestamp(0)
+  user_agent    String?   @db.Text
+  is_active     Int?      @db.TinyInt
+  last_used_at  DateTime? @db.Timestamp(0)
+  created_at    DateTime? @db.Timestamp(0)
+  updated_at    DateTime? @default(now()) @updatedAt @db.Timestamp(0)
+  user          User      @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_user_tokens")
+
+  @@index([user_id], map: "fk_user_tokens")
+  @@map("user_tokens")
+}
+
+model ApiLog {
+  id          Int      @id @default(autoincrement())
+  user_id     BigInt?  @db.UnsignedBigInt
+  method      String   @db.VarChar(10)
+  path        String   @db.VarChar(500)
+  status_code Int
+  duration    Int
+  ip          String?  @db.VarChar(45)
+  user_agent  String?  @db.Text
+  request     String?  @db.Text
+  response    String?  @db.Text
+  error       String?  @db.Text
+  created_at  DateTime @default(now())
+  user        User?    @relation(fields: [user_id], references: [id])
+
+  @@index([user_id], map: "api_logs_userId_idx")
+  @@index([path], map: "api_logs_path_idx")
+  @@map("log_api")
+}
+
+model admin_logs {
+  id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  user_id     Int       @db.UnsignedInt
+  action      String    @db.VarChar(255)
+  model_type  String    @db.VarChar(255)
+  model_id    BigInt?   @db.UnsignedBigInt
+  changes     String?   @db.LongText
+  description String?   @db.VarChar(255)
+  created_at  DateTime? @default(now()) @db.Timestamp(0)
+  updated_at  DateTime? @db.Timestamp(0)
+}
+
+model log_activities {
+  id           BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  user_id      BigInt?   @db.UnsignedBigInt
+  name         String?   @db.VarChar(255)
+  message      String?   @db.LongText
+  full_message String?   @db.LongText
+  url          String?   @db.VarChar(255)
+  method       String?   @db.VarChar(255)
+  ip           String?   @db.VarChar(255)
+  agent        String?   @db.LongText
+  form_data    String?   @db.LongText
+  created_at   DateTime? @db.Timestamp(0)
+  updated_at   DateTime? @db.Timestamp(0)
+}
+
+model PricesGold {
+  id        Int      @id @default(autoincrement())
+  date      DateTime @db.Date
+  buy       Int
+  cell      Int
+  status    Int
+  change    String?   @db.VarChar(56)
+  update_at DateTime @db.Date
+
+  @@map("prices_gold")
+}
+
+model PredictionLevel {
+  id                   Int      @id @default(autoincrement())
+  name                 String   @db.VarChar(100)
+  required_streak_days Int
+  reward_description   String?  @db.Text
+  icon                 String?  @db.VarChar(255)
+  order                Int      @default(0)
+  active               Int      @default(1) @db.TinyInt
+  created_at           DateTime @default(now()) @db.Timestamp(0)
+  updated_at           DateTime @default(now()) @updatedAt @db.Timestamp(0)
+  prizes               Prize[]
+
+  @@map("prediction_levels")
+}
+
+model Prize {
+  id                 Int              @id @default(autoincrement())
+  name               String           @db.VarChar(200)
+  description        String?          @db.Text
+  image              String?          @db.VarChar(500)
+  type               String           @db.VarChar(50)
+  value              String?          @db.VarChar(100)
+  level_id           Int?
+  initial_quantity   Int              @default(0)
+  remaining_quantity Int              @default(0)
+  win_rate           Decimal          @default(100.00) @db.Decimal(5, 2)
+  active             Int              @default(1) @db.TinyInt
+  created_at         DateTime         @default(now()) @db.Timestamp(0)
+  updated_at         DateTime         @default(now()) @updatedAt @db.Timestamp(0)
+  level              PredictionLevel? @relation(fields: [level_id], references: [id], onUpdate: Restrict, map: "fk_prizes_level")
+  user_prizes        UserPrize[]
+
+  @@index([level_id])
+  @@index([active])
+  @@map("prizes")
+}
+
+model UserPrediction {
+  id              BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  user_id         BigInt   @db.UnsignedBigInt
+  prediction_date DateTime @db.Date
+  prediction      String   @db.VarChar(10)
+  actual_result   String?  @db.VarChar(10)
+  is_correct      Int?     @db.TinyInt
+  created_at      DateTime @default(now()) @db.Timestamp(0)
+  user            User     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_user_predictions_user")
+
+  @@unique([user_id, prediction_date])
+  @@index([user_id])
+  @@index([prediction_date])
+  @@index([prediction])
+  @@map("user_predictions")
+}
+
+model UserPredictionProgress {
+  id                   BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  user_id              BigInt    @unique @db.UnsignedBigInt
+  current_level_id     Int?
+  current_streak       Int       @default(0)
+  best_streak          Int       @default(0)
+  total_predictions    Int       @default(0)
+  correct_predictions  Int       @default(0)
+  monthly_correct      Int       @default(0)
+  last_prediction_date DateTime? @db.Date
+  created_at           DateTime  @default(now()) @db.Timestamp(0)
+  updated_at           DateTime  @default(now()) @updatedAt @db.Timestamp(0)
+  user                 User      @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_user_prediction_progress_user")
+
+  @@index([current_level_id])
+  @@map("user_prediction_progress")
+}
+
+model UserPrize {
+  id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  user_id     BigInt    @db.UnsignedBigInt
+  prize_id    Int
+  received_at DateTime  @default(now()) @db.Timestamp(0)
+  is_claimed  Int       @default(0) @db.TinyInt
+  claimed_at  DateTime? @db.Timestamp(0)
+  prize       Prize     @relation(fields: [prize_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_user_prizes_prize")
+  user        User      @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_user_prizes_user")
+
+  @@index([user_id])
+  @@index([prize_id])
+  @@index([is_claimed])
+  @@map("user_prizes")
+}
+
+model gold_prices {
+  id           BigInt     @id @default(autoincrement()) @db.UnsignedBigInt
+  gold_type_id Int
+  buy_price    Int?
+  sell_price   Int?
+  created_at   DateTime   @default(now()) @db.Timestamp(0)
+  updated_at   DateTime   @default(now()) @db.Timestamp(0)
+  timestamp    DateTime   @default(now()) @db.Timestamp(0)
+  buy_trend    String?    @default("none") @db.VarChar(10)
+  sell_trend   String?    @default("none") @db.VarChar(10)
+  gold_types   gold_types @relation(fields: [gold_type_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_gold_prices_gold_type")
+
+  @@index([timestamp])
+  @@index([gold_type_id])
+  @@index([gold_type_id, timestamp])
+}
+
+model gold_types {
+  id          Int           @id @default(autoincrement())
+  name        String        @db.VarChar(100)
+  unit        String        @default("chỉ") @db.VarChar(20)
+  description String?       @db.Text
+  active      Int           @default(1) @db.TinyInt
+  created_at  DateTime      @default(now()) @db.Timestamp(0)
+  updated_at  DateTime      @default(now()) @db.Timestamp(0)
+  gold_prices gold_prices[]
+}
